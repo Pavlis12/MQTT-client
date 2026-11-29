@@ -11,7 +11,10 @@ import utb.fai.API.IrrigationSystem;
  */
 public class SoilMoistureMQTTClient {
 
+    // MQTT klient pro komunikaci s brokerem
     private MqttClient client;
+
+    // API pro senzory a zavlazovaci system
     private HumiditySensor humiditySensor;
     private IrrigationSystem irrigationSystem;
 
