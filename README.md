@@ -25,7 +25,7 @@ Klient, kterého budete implementovat, bude odebírat tento topic __"topic/devic
 <img src="./mqtt_sch.png" alt="Schéma systému">
 
 ### Požadavky:
-* Klient se připojí k MQTT brokeru, který v rámci tohoto úkolu bude virtuálně hostovaný na lokálním zařízení. Adresu připojení nastavte následující ```tcp:/localhost:1883```.
+* Klient se připojí k MQTT brokeru, který v rámci tohoto úkolu bude virtuálně hostovaný na lokálním zařízení. Adresu připojení nastavte následující ```tcp://localhost:1883```.
 * Implementujte zpracování přijímání a odesílání zpráv a také logiku jejich následného zpracovaní. 
 * MQTT klient bude hodnotu vlhkosti naměřené z čidla pravidelně odesílat po __10 sekundovém__ intervalu. První odeslaná hodnota bude hned po _spuštění_ klienta. Systém, který bude zpracovávat tyto naměřené data, může také zažádat o okamžité zaslání hodnoty.
 * Při příchodu zprávy pro spuštění závlahy klient tuto akci okamžitě provede. Zavlažování bude trvat tak dlouho, dokud neuplyne časový limit __30 sekund__ od poslední přijaté zprávy pro zahájení závlahy. __Zavlažování bude ukončeno okamžitě v případě, kdy přijde zpráva pro okamžité zastavení.__
