@@ -20,9 +20,7 @@ Pro spuštění tohoto nástroje je potřeba mít nainstalované:
 
 1. **Nainstalujte MQTT Broker:** Pokud ještě nemáte nainstalovaný MQTT broker, stáhněte a nainstalujte například Mosquitto z [oficiálních stránek](https://mosquitto.org/download/).
 
-2. **Sestavení aplikace:** Sestavte aplikaci pomocí příkazu `gradle build` v kořenovém adresáři projektu.
-
-3. **Spuštění aplikace:** Spusťte aplikaci pomocí příkazu `java -jar build/libs/app-name.jar`. Nahraďte `app-name.jar` názvem sestaveného JAR souboru.
+2. **Spuštění testovacího klienta:** V kořenovém adresáři projektu spusťte `java -jar TestingMQTTClient.jar`.
 
 Po spuštění aplikace budete vyzváni k zadání URL MQTT brokera (včetně portu). Následně můžete interaktivně používat podporované příkazy.
 

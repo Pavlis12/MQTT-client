@@ -12,32 +12,31 @@
 
 ---
 
-## 📝 Zadání úkolu 
+## 📝 Zadání úkolu
 
-Implementujte MQTT klienta pro monitorování vlhkosti půdy a řízení závlahy v zemědělských prostředích. Klient bude pravidelně odesílat zprávy obsahující aktuální naměřené hodnoty vlhkosti půdy a přijímat příkazy pro řízení zavlažovacích systémů. Senzor vlhkosti a zavlažovací systém nebude v rámci této úlohy fyzicky k dispozici, ale budou virtuálně simulovány v programu. Pro obě tyto zařízení budete mít již v repozitáři připravené funkční softwarové komponenty. 
+Implementujte MQTT klienta pro monitorování vlhkosti půdy a řízení závlahy. Čidlo i závlaha jsou simulované a jejich implementace je již součástí repozitáře. Implementujte pouze klienta na pravé straně schématu, nikoli řídicí systém či webové rozhraní.
 
-Pro vlastní testování je i součásti repozitáře testovací MQTT klient, kterého můžete spustit příkazem `java -jar TestingMQTTClient.jar`, který umožňuje zobrazovat a manuálně odesílat zprávy na vámi programovaného klienta. Bližší návod na používání v tomto nástroji zadání příkazu `/help` nebo v tomto [souboru](./testing-tool.md).
+Klient se připojí k lokálnímu brokeru na adrese `tcp://localhost:1883`, odebírá příkazy na topicu `topic/device1/in` a odesílá zprávy na `topic/device1/out`. Pro vlastní testování si broker spusťte sami; při automatickém hodnocení jej spouští testovací nástroj.
 
-Náš klient bude v MQTT systému publisher a zároveň i subscriber. A to z tohoto důvodu, že tento klient umožnuje jak čtení hodnot z čidel, tak i zajišťuje řízení závlahy z jiného zařízení. Hlavní řídící systém a zárověn i webové rozhraní bude toto zařízení monitorovat a i řídit jeho chod. V rámci této úlohy však je cílem implementace pouze klienta, který je ve schématu na pravé straně.
-
-Klient, kterého budete implementovat, bude odebírat tento topic __"topic/device1/in"__. Tento topic bude u našého klienta vyhrazen čiste pro příchozí zprávy. Pro odchozí zprávy zde bude využívan topic __"topic/device1/out"__.
+Pro ruční testování můžete použít `java -jar TestingMQTTClient.jar`. Nápovědu zobrazíte příkazem `/help`; další informace jsou v [návodu](./testing-tool.md).
 
 <img src="./mqtt_sch.png" alt="Schéma systému">
 
-### Požadavky:
-* Klient se připojí k MQTT brokeru, který v rámci tohoto úkolu bude virtuálně hostovaný na lokálním zařízení. Adresu připojení nastavte následující ```tcp:/localhost:1883```.
-* Implementujte zpracování přijímání a odesílání zpráv a také logiku jejich následného zpracovaní. 
-* MQTT klient bude hodnotu vlhkosti naměřené z čidla pravidelně odesílat po __10 sekundovém__ intervalu. První odeslaná hodnota bude hned po _spuštění_ klienta. Systém, který bude zpracovávat tyto naměřené data, může také zažádat o okamžité zaslání hodnoty.
-* Při příchodu zprávy pro spuštění závlahy klient tuto akci okamžitě provede. Zavlažování bude trvat tak dlouho, dokud neuplyne časový limit __30 sekund__ od poslední přijaté zprávy pro zahájení závlahy. __Zavlažování bude ukončeno okamžitě v případě, kdy přijde zpráva pro okamžité zastavení.__
-* Klient bude řídicí systém informovat o úspěšném __spuštění zavlažování a jeho zastavení__ prostřednictvím odesílaných stavových zpráv.
-* Klienta bude možné požádat o zaslání stavu o zavlažování. Tedy zda je zavlažování v aktuální okamžik aktivováno nebo ne.
-* Pokud dojde k nějaké poruše čidla nebo zavlažovacího systému, musí klient tuto skutečnost oznámit odeslání stavové zprávy s touto chybou.
+### Požadavky
+
+* Po připojení odešlete první naměřenou vlhkost a poté ji odesílejte každých **10 sekund**. Na `get-humidity` odešlete aktuální hodnotu ihned, nezávisle na periodickém odesílání.
+* Na `start-irrigation` ihned spusťte závlahu. Každý další start obnoví časovač; pokud už závlaha běží, není nutné ji znovu aktivovat. Po **30 sekundách od posledního startu** závlahu zastavte. Na `stop-irrigation` ji zastavte ihned.
+* Po úspěšném startu i zastavení, včetně automatického, odešlete odpovídající stavovou zprávu. Na opakovaný start nebo stop v již požadovaném stavu odešlete aktuální stav.
+* Na `get-status` odešlete aktuální stav závlahy. Neznámé příkazy ignorujte.
+* Při poruše odešlete odpovídající zprávu `fault`. Po neúspěšném čtení neodesílejte hodnotu vlhkosti; po neúspěšné změně závlahy neoznamujte změnu jako úspěšnou. Aktuální stav zjišťujte pomocí API.
+
+Zpracování příkazů nesmí čekat na uplynutí časovače. Zvažte souběžné zpracování a synchronizaci sdíleného stavu.
+
+Příklad: start v čase 0 s, další start ve 20 s → automatické zastavení v 50 s.
 
 ### Zprávy a jejich struktura
 
-V následující tabulce jsou popsány všechny zprávy, prostřednictvím kterých bude tento MQTT klient komunikovat s okolními systémy. Data odesílaných zpráv budou vždy v následujícím formátu:
-
- ```<název zprávy>;<hodnota parametru zprávy>```.
+Příchozí zprávy jsou příkazy bez parametru, odchozí zprávy mají tvar `<název>;<hodnota>`.
 
 | Zpráva                                | Popis                                                                     | Struktura                                | Typ zprávy |
 | ------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------- | ---------- |
@@ -48,63 +47,25 @@ V následující tabulce jsou popsány všechny zprávy, prostřednictvím kter�
 | Zastavení závlahy                     | Zpráva pro okamžité zastavení zavlažování.                                | Struktura: `stop-irrigation`             | IN         |
 | Stavová zpráva - Závlaha aktivována   | Zpráva informující o tom, že je zavlažování aktivováno.                   | Struktura: `status;irrigation_on`        | OUT        |
 | Stavová zpráva - Závlaha deaktivována | Zpráva informující o tom, že je zavlažování deaktivováno.                 | Struktura: `status;irrigation_off`       | OUT        |
-| Stavová zpráva - Chyba                | Zpráva informující o výskytu chyby čidla nebo zavlažovacím systému.       | Struktura: `fault;<typ chyby>`           | OUT        |
+| Stavová zpráva - Chyba                | Porucha čidla nebo zavlažovacího systému.                                 | `fault;HUMIDITY_SENSOR` nebo `fault;IRRIGATION_SYSTEM` | OUT |
 
-Tento repozitář již obsahuje základní strukturu. Typy chyb a jednotky, ve kterých čidlo vlhkosti měří, se nachází v šabloně připraveny k použití. Při odesílání hodnoty vlhkosti do zprávy zapište RAW hodnotu, kterou vám poskytne předpřipravené API tohoto čidla. API k čidlu a zavlažovacímu systému a jejich popis se nacházeji ve složce __API__ ve zdrojovém kódu.
+Hodnotu vlhkosti odešlete bez přepočtu jako číslo s desetinnou tečkou, například `humidity;20.0`. Použijte hodnotu z `readRAWValue()` a poruchy ověřujte pomocí `hasFault()`. Rozhraní najdete ve složce [API](./app/src/main/java/utb/fai/API); typy chyb v [FaultType.java](./app/src/main/java/utb/fai/Types/FaultType.java).
 
-### Struktura pole vstupních parametrů
-1. __args[0]__ - Seed pro generování náhodných čísel. Využíváno k simulaci modolů. _(long)_
-2. __args[1]__ - Poruchovost čidla vlhkosti. Číslo je v rozsahu od 0 po 1 a udává pravděpodobnost, že při čtení hodnoty vlhkosti dojde k jeho poškození. _(float)_
-3. __args[2]__ - Poruchovost zavlažovacího systému. Číslo je v rozsahu od 0 po 1 a udává pravděpodobnost, že při libovolné manipulaci (spuštění/zastavení) dojde k jeho poškození. _(float)_
+### Vstupní parametry
 
-### Do následující třídy implementujte klienta
-```java
-package utb.fai;
+Parametry simulace zpracovává připravená třída `App`; pokud nejsou zadány, použije výchozí hodnoty:
 
-import org.eclipse.paho.client.mqttv3.MqttClient;
-import utb.fai.API.HumiditySensor;
-import utb.fai.API.IrrigationSystem;
+1. `args[0]` – seed generátoru náhodných čísel (`long`).
+2. `args[1]` – pravděpodobnost poruchy při čtení čidla (`float`, 0 až 1).
+3. `args[2]` – pravděpodobnost poruchy při aktivaci nebo deaktivaci závlahy (`float`, 0 až 1).
 
-/**
- * Trida MQTT klienta pro mereni vhlkosti pudy a rizeni zavlazovaciho systemu. 
- * 
- * V teto tride implementuje MQTT klienta
- */
-public class SoilMoistureMQTTClient {
-
-    private MqttClient client;
-    private HumiditySensor humiditySensor;
-    private IrrigationSystem irrigationSystem;
-
-    /**
-     * Vytvori instacni tridy MQTT klienta pro mereni vhlkosti pudy a rizeni
-     * zavlazovaciho systemu
-     * 
-     * @param sensor     Senzor vlhkosti
-     * @param irrigation Zarizeni pro zavlahu pudy
-     */
-    public SoilMoistureMQTTClient(HumiditySensor sensor, IrrigationSystem irrigation) {
-        this.humiditySensor = sensor;
-        this.irrigationSystem = irrigation;
-    }
-
-    /**
-     * Metoda pro spusteni klienta
-     */
-    public void start() {
-
-    }
-
-}
-```
-
->_**Poznámka:** V této úloze dodržujte danou strukturu kódu aplikace. Součástí vašeho klienta jsou také moduly obsahující API k čidlu a zavlažovacímu systému. U modulů jde o simulaci a něktré jevy, které mohou nastat, jsou pseudonáhodné. Tyto moduly vyžadují při spuštění klienta konfiguraci v podobě počátečních podmínek a seedu. Hodnotící nástroj si tyto podmínky v průběhu testování nastaví sám._
+Klienta implementujte v připravené třídě [SoilMoistureMQTTClient](./app/src/main/java/utb/fai/SoilMoistureMQTTClient.java). Zachovejte její konstruktor a metodu `start()` a neměňte připravené API ani simulaci. Hodnotící nástroj nastavuje parametry simulace sám.
 
 ---
 
 ## 🏆 Způsob hodnocení
 
-Vaše implementace bude hodnocena na základě chování aplikace při testování různých scénářů. Automatizovaný testovací nástroj bude předávat vaší aplikaci různé parametry, včetně platných a neplatných, aby otestoval její chování za různých podmínek. V případě testování síťové komunikace mezi více klienty, testovací nástroj bude vytvářet virtuální klienty/servery za účelem ověření funkcionality.
+Automatizované testy ověřují odesílání vlhkosti, řízení závlahy a hlášení poruch. Testovací nástroj spouští aplikaci s různými parametry simulace a ověřuje zprávy po síti.
 
 Výsledné hodnocení bude záviset na celkovém počtu úspěšných testovacích případů. Počet bodů získaných z úlohy bude tedy záviset na celkové úspěšnosti při testování. Váš výsledný počet bodů bude určen následujícím vzorcem.
 
